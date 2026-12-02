@@ -1,0 +1,119 @@
+# Build the QDOS curses library on Unix with GNU make and the QDOS toolchain.
+
+# Replace GNU make's built-in host tools while allowing explicit overrides.
+ifneq ($(filter default undefined,$(origin CC)),)
+CC = qdos-gcc
+endif
+ifneq ($(filter default undefined,$(origin CPP)),)
+CPP = qdos-cpp
+endif
+QMAC ?= qmac
+SLB ?= slb
+SED ?= sed
+CFLAGS ?= -O
+PREFIX ?= /usr/local/qdos
+INSTALL ?= install
+
+OBJS =  acs.o       addchns.o   addch.o     addnstr.o   addstr.o \
+        attroff.o   attron.o    attrset.o \
+        baudrate.o  beep.o      bkgdset.o   bkgd.o      bool.o \
+        border.o    box.o \
+        can_chng.o  cbreak.o    clearok.o   clear.o     clr2bot.o \
+        clr2eol.o   clrupdat.o  col_cont.o  copywin.o   curs_set.o \
+        c_bool.o    c_num.o     c_string.o \
+        data.o      defprog.o   defshell.o  delayop.o   delch.o \
+        delcterm.o  delln.o     delscrn.o   delwin.o    derwin.o \
+        doupdate.o  dupwin.o \
+        echochar.o  echo.o      endwin.o    erasechr.o  erase.o \
+        filter.o    flash.o     flushinp.o  func_key.o  f_bool.o \
+        f_num.o     f_string.o \
+        getchar.o   getch.o     getstr.o    getsyx.o    getwin.o \
+        getyx.o \
+        halfdlay.o  hascolor.o  has_ic.o    has_il.o    hline.o \
+        idcok.o     idlok.o     id_ln.o     immedok.o   inchnstr.o \
+        inchstr.o   inch.o      initcolr.o  initpair.o  initscr.o \
+        innstr.o    insch.o     insln.o     insnstr.o   insstr.o \
+        instr.o     intrflsh.o  isendwin.o  is_lntch.o  is_wntch.o \
+        keyname.o   keypad.o    killchar.o \
+        leaveok.o   longname.o \
+        maddchns.o  maddnstr.o  malocwin.o  meta.o      move.o \
+        mvaddch.o   mvaddstr.o  mvcur.o     mvdelch.o   mvderwin.o \
+        mvgetch.o   mvgetstr.o  mvinchns.o  mvinchs.o   mvinch.o \
+        mvinnstr.o  mvinsch.o   mvinsns.o   mvinsstr.o  mvinstr.o \
+        mvprintw.o  mvscanw.o   mvwaddch.o  mvwdelch.o  mvwgetch.o \
+        mvwinch.o   mvwinsch.o  mvwinsns.o  mvwinstr.o  mvwin.o \
+        mvwscanw.o  mwadchns.o  mwaddnst.o  mwaddstr.o  mwgetstr.o \
+        mwinchns.o  mwinchs.o   mwinnstr.o  mwinsstr.o  mwprintw.o \
+        napms.o     newkeys.o   newpad.o    newterm.o   newwin.o \
+        nl.o        nocbreak.o  nodelay.o   noecho.o    nonl.o \
+        noqiflsh.o  noraw.o     notimout.o  num.o \
+        overlay.o   overlywr.o  overwrit.o \
+        paircont.o  pechochr.o  pnoutref.o  prefresh.o  printw.o \
+        putp.o      putwin.o \
+        qiflush.o \
+        raw.o       redrawwn.o  refresh.o   resetty.o   ripoffln.o \
+        rsetprog.o  rsetshel.o  rstrttrm.o \
+        savetty.o   scanw.o     scrl.o      scrollok.o  scroll.o \
+        scrolupd.o  scr_dump.o  scr_init.o  scr_rest.o  scr_set.o \
+        setcterm.o  setscrg.o   setsyx.o    setuptrm.o  set_term.o \
+        skatroff.o  skatron.o   skatrset.o  skclear.o   skinit.o \
+        sklabel.o   sknoutrf.o  skrefrsh.o  skrestor.o  skset.o \
+        sktouch.o   standend.o  standout.o  startcol.o  string.o \
+        subarea.o   subpad.o    subwin.o    syncok.o \
+        termattr.o  termname.o  termstat.o  term.o      tgetent.o \
+        tgetflag.o  tgetnum.o   tgetstr.o   tgoto.o     tigetflg.o \
+        tigetnum.o  tigetstr.o  timeout.o   touchln.o   touchwin.o \
+        tparm.o     tputs.o     typahead.o \
+        unctrl.o    ungetchr.o  ungetch.o   untochwn.o  use_env.o \
+        vidattr.o   vidputs.o   vline.o     vsscanf.o   vwprintw.o \
+        vwscanw.o \
+        waddchns.o  waddch.o    waddnstr.o  waddstr.o   wattroff.o \
+        wattron.o   wattrset.o  wbkgdset.o  wbkgd.o     wborder.o \
+        wclear.o    wclr2bot.o  wclr2eol.o  wcsyncup.o  wdelch.o \
+        wdelln.o    wechochr.o  werase.o    wgetch.o    wgetnstr.o \
+        wgetstr.o   whline.o    wid_ln.o    winchns.o   winchstr.o \
+        winch.o     winnstr.o   winsch.o    winsln.o    winsnstr.o \
+        winsstr.o   winstr.o    wmove.o     wnoutref.o  wprintw.o \
+        wredrawl.o  wrefresh.o  wscanw.o    wscrl.o     wsetscrg.o \
+        wstndend.o  wstndout.o  wsyncdwn.o  wsyncup.o   wtimeout.o \
+        wtouchln.o  wvline.o
+
+IOSOBJ =    _condetail.o    _conread.o      _conwrite.o      _initcon.o \
+            qltermios.o
+
+.PHONY: all install clean
+.DELETE_ON_ERROR:
+
+all: libcurses.a
+
+install: libcurses.a curses.h term.h
+	$(INSTALL) -d "$(PREFIX)/share/qdos/lib" "$(PREFIX)/share/qdos/include"
+	$(INSTALL) -m 644 $< "$(PREFIX)/share/qdos/lib/$<"
+	$(INSTALL) -m 644 curses.h term.h "$(PREFIX)/share/qdos/include/"
+
+libcurses.a: libcurse.o $(OBJS) $(IOSOBJ)
+	$(SLB) -L$@.deps $(OBJS) $(IOSOBJ)
+	tsort $@.deps > $@.members
+	$(RM) $@.tmp
+	$(SLB) -cr $@.tmp libcurse.o
+	$(SLB) -cr -m$@.members $@.tmp
+	mv $@.tmp $@
+	$(RM) $@.deps $@.members
+
+libcurse.o: libcurse.asm
+	$(QMAC) $< -NOLIST --sroff -o $@
+
+# The template emits preprocessor directives through macro expansion.
+term.h: term_basic bool.cap numeric.cap str.cap
+	$(CPP) -traditional -P -x c $< > $@.tmp
+	$(SED) -e '/^$$/d' -e 's/!!/_/g' $@.tmp > $@
+	$(RM) $@.tmp
+
+$(OBJS) $(IOSOBJ): term.h config.h curses.h privfunc.h screen.h window.h
+
+%.o: %.c
+	$(CC) $(CPPFLAGS) -DQDOS $(CFLAGS) -c $< -o $@
+
+clean:
+	$(RM) $(OBJS) $(IOSOBJ) libcurse.o libcurses.a term.h term.h.tmp \
+		libcurses.a.deps libcurses.a.members libcurses.a.tmp
