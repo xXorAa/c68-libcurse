@@ -86,8 +86,8 @@ tparm(char *str, ...)
   if(str == 0) return((char *)0);
 
   top_of_stack = stack;
-  top_of_if_stack = if_stack - 1;
-  if_push(1) ;  /* so that normally we will output */
+  top_of_if_stack = if_stack;
+  *top_of_if_stack = 1;  /* so that normally we will output */
 
   /* clear out the variables 'a' to 'z' */
   for(iptr=variable, eptr=variable+26; iptr != eptr; iptr++) *iptr = 0;
@@ -148,7 +148,7 @@ tparm(char *str, ...)
         str++;
         break;
       case 'l':
-        push(strlen((char *)pop()));
+        top_of_stack[-1] = strlen((char *)top_of_stack[-1]);
         break;
       case 'c':
         /* output top of stack as a character */
@@ -156,25 +156,37 @@ tparm(char *str, ...)
         *sptr++ = (ch==0)?0x80:ch;
         break;
 
-      case '+': push(pop() + pop()); break;
-      case '-': push(pop() - pop()); break;
-      case '*': push(pop() * pop()); break;
-      case '/': push(pop() / pop()); break;
-      case 'm': push(pop() % pop()); break;
-      case '&': push(pop() & pop()); break;
-      case '|': push(pop() | pop()); break;
-      case '^': push(pop() ^ pop()); break;
-      case '=': push(pop() == pop()); break;
-      case '>': push(pop() > pop()); break;
-      case '<': push(pop() < pop()); break;
-      case 'A': push(pop() && pop()); break;
-      case 'O': push(pop() || pop()); break;
-      case '!': push(!pop()); break;
-      case '~': push(~pop()); break;
+      case '+': case '-': case '*': case '/': case 'm':
+      case '&': case '|': case '^': case '=': case '>':
+      case '<': case 'A': case 'O':
+        {
+        long rhs = pop();
+        long *lhs = top_of_stack - 1;
+
+        switch(ch)
+          {
+          case '+': *lhs += rhs; break;
+          case '-': *lhs -= rhs; break;
+          case '*': *lhs *= rhs; break;
+          case '/': *lhs /= rhs; break;
+          case 'm': *lhs %= rhs; break;
+          case '&': *lhs &= rhs; break;
+          case '|': *lhs |= rhs; break;
+          case '^': *lhs ^= rhs; break;
+          case '=': *lhs = *lhs == rhs; break;
+          case '>': *lhs = *lhs > rhs; break;
+          case '<': *lhs = *lhs < rhs; break;
+          case 'A': *lhs = *lhs && rhs; break;
+          case 'O': *lhs = *lhs || rhs; break;
+          }
+        break;
+        }
+      case '!': top_of_stack[-1] = !top_of_stack[-1]; break;
+      case '~': top_of_stack[-1] = ~top_of_stack[-1]; break;
       case 'i': ansi = 1; break;
       case '?': if_push(1); break;
       case 't': ch = if_pop(); if_push(pop()!=0); break;
-      case 'e': if_push(!if_pop()); break;
+      case 'e': *top_of_if_stack = !*top_of_if_stack; break;
       case ';': ch = if_pop(); break;
       default: outch(sptr, ch); break;
         }

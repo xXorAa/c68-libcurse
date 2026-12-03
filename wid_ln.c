@@ -13,67 +13,42 @@ AT&T */
 int
 winsdelln(WINDOW *win, int n)
 {
-  _LINE *ystart, *yend, *yptr;
-  chtype *xstart, *xend;
-  chtype ch;
+  int first, end, count, row, col, blank_start, blank_end;
+  chtype blank;
   size_t size;
 
   if(win == 0) return(ERR);
   if(n == 0) return(OK);
 
+  first = win->_cury;
+  end = win->_rows;
+  count = end - first;
   size = win->_cols * sizeof(chtype);
+
   if(n > 0)
     {
-    if(n+win->_cury >= win->_rows) n = win->_rows - win->_cury - 1;
-    ystart = win->_lines + win->_rows - n;
-    yend = win->_lines + win->_cury;
-    yptr = ystart - n;
-    for(; ystart != yend; ystart--, yptr--)
-      {
-      (void)memcpy((void *)ystart->line, (void *)yptr->line, size);
-      }
+    if(n < count) count = n;
+    /* Copy down from the bottom so unread rows stay intact. */
+    for(row = end - 1; row >= first + count; row--)
+      (void)memcpy(win->_lines[row].line, win->_lines[row - count].line, size);
+    blank_start = first;
+    blank_end = first + count;
     }
   else
     {
-    if(n+win->_rows >= win->_cury) n = win->_cury - win->_rows + 1;
-    ystart = win->_lines + win->_cury;
-    yptr = win->_lines + win->_rows + n;
-    yend = ystart - n;
-    for(; ystart != yend; ystart++, yptr++)
-      {
-      (void)memcpy((void *)ystart->line, (void *)yptr->line, size);
-      }
+    if(n > -count) count = -n;
+    /* Copy up from the cursor so unread rows stay intact. */
+    for(row = first; row < end - count; row++)
+      (void)memcpy(win->_lines[row].line, win->_lines[row + count].line, size);
+    blank_start = end - count;
+    blank_end = end;
     }
 
-  for(ch = ' ' | (win->_attr & A_ATTRIBUTES),
-      xstart = yend->line,
-      xend = xstart + win->_cols - 1;
-      xstart != xend;
-      xstart++)
-    {
-    *xstart = ch;
-    }
-
-  /* NOTE: ystart and yend below are reversed in meaning!! */
-  if(n > 0)
-    {
-    ystart = win->_lines + win->_cury + n - 1;
-    yptr = yend + 1;
-    for(; ystart != yend; ystart++, yptr++)
-      {
-      (void)memcpy((void *)yptr->line, (void *)yend->line, size);
-      }
-    }
-  else
-    {
-    ystart = win->_lines + win->_rows - 1;
-    yptr = yend - 1;
-    for(; ystart != yend; ystart--, yptr--)
-      {
-      (void)memcpy((void *)yptr->line, (void *)yend->line, size);
-      }
-    }
+  blank = ' ' | (win->_attr & A_ATTRIBUTES);
+  for(row = blank_start; row < blank_end; row++)
+    for(col = 0; col < win->_cols; col++)
+      win->_lines[row].line[col] = blank;
 
   win->_flags |= F_INSERTED;
-  return(touchline(win, win->_cury, win->_rows - win->_cury));
+  return(touchline(win, first, end - first));
 }
